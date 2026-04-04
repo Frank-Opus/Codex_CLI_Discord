@@ -1,0 +1,114 @@
+import json
+
+from codebridge.sessions.state import Store, utc_now_iso
+
+
+def test_state_save_load(tmp_path):
+    store = Store(str(tmp_path))
+    state = store.load()
+    assert state.version >= 1
+
+    def mutator(fs):
+        from codebridge.sessions.state import ChannelState, SessionState
+
+        ch = fs.channels.setdefault("chan", ChannelState())
+        ch.sessions["default"] = SessionState(
+            repo_name="repo",
+            repo_path="/tmp/repo",
+            thread_id="thread",
+            created_at=utc_now_iso(),
+            last_used_at=utc_now_iso(),
+        )
+        ch.sticky["user"] = "default"
+        fs.channels["chan"] = ch
+        fs.dm_bindings["discord:dm-1"] = "repo"
+        fs.runtime_options_global["show_reasoning_details"] = False
+        fs.runtime_options_channels["chan"] = {"run_heartbeat_seconds": 90}
+
+    store.update(mutator)
+    loaded = store.load()
+    assert "chan" in loaded.channels
+    assert "default" in loaded.channels["chan"].sessions
+    assert loaded.dm_bindings["discord:dm-1"] == "repo"
+    assert loaded.runtime_options_global["show_reasoning_details"] is False
+    assert loaded.runtime_options_channels["chan"]["run_heartbeat_seconds"] == 90
+
+
+def test_state_migrate_legacy(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "channels": {
+                    "chan": {
+                        "repo_name": "repo",
+                        "repo_path": "/tmp/repo",
+                        "thread_id": "thread",
+                        "created_at": "now",
+                        "last_used_at": "later",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = Store(str(tmp_path))
+    state = store.load()
+    assert "default" in state.channels["chan"].sessions
+
+
+def test_state_load_normalizes_repo_names(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "channels": {
+                    "chan": {
+                        "sessions": {
+                            "default": {
+                                "repo_name": "ProbablyFine",
+                                "repo_path": "/tmp/ProbablyFine",
+                                "thread_id": "thread",
+                            }
+                        }
+                    }
+                },
+                "dm_bindings": {"discord:dm-1": "ProbablyFine"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = Store(str(tmp_path))
+    state = store.load()
+    assert state.channels["chan"].sessions["default"].repo_name == "probablyfine"
+    assert state.dm_bindings["discord:dm-1"] == "probablyfine"
+
+
+def test_state_load_normalizes_runtime_boolean_strings(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "runtime_options_global": {"show_reasoning_details": "false"},
+                "runtime_options_channels": {
+                    "chan": {
+                        "show_reasoning_details": "0",
+                        "run_heartbeat_seconds": 120,
+                    },
+                    "chan2": {
+                        "show_reasoning_details": "definitely",
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = Store(str(tmp_path))
+    state = store.load()
+    assert state.runtime_options_global["show_reasoning_details"] is False
+    assert state.runtime_options_channels["chan"]["show_reasoning_details"] is False
+    assert state.runtime_options_channels["chan"]["run_heartbeat_seconds"] == 120
+    assert "chan2" not in state.runtime_options_channels

@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph Transport
+    Discord[Discord] --> DAdapter[Discord adapter]
+    DAdapter -->|MessageEvent| Router[Router]
+    Router -->|ResponseSink| DAdapter
+  end
+
+  Router --> Queue[Queue Manager]
+  Router --> State[State Store]
+  Router --> Audit[Audit Logger]
+  Router --> CodexRunner[Codex Runner]
+  Router --> FileXfer[FileTransfer Service]
+  Router --> RepoFS[Repo filesystem]
+  CodexRunner --> CodexCLI[Codex CLI]
+  Config[config.yaml] --> Router

@@ -1,0 +1,20 @@
+services:
+  codebridge:
+    build: .
+    image: pycodebridge:local
+    container_name: pycodebridge
+    user: "${HOST_UID:?Set HOST_UID in .env to your host uid (run: id -u)}:${HOST_GID:?Set HOST_GID in .env to your host gid (run: id -g)}"
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - HOME=/workspace/home
+      - XDG_CONFIG_HOME=/workspace/home/.config
+      - GH_CONFIG_DIR=/workspace/home/.config/gh
+    command: ["-config", "/app/config.docker.yaml"]
+    volumes:
+      - ./:/app
+      - ${CODE_ROOT_HOST:?Set CODE_ROOT_HOST in .env or shell}:/workspace/code_root
+      - ${STATE_DIR_HOST:-./.docker-state}:/workspace/state
+      - ${CODEX_AUTH_HOST:-./.docker-codex-auth}:/workspace/home/.codex
+      - ${GH_CONFIG_HOST:-./.docker-gh-config}:/workspace/home/.config/gh
