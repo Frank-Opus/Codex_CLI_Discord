@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=82.0.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,16 +12,16 @@ license = {text = "MIT"}
 authors = [{name = "pycodebridge"}]
 
 dependencies = [
-  "discord.py>=2.4.0",
+  "discord.py>=2.7.1",
   "PyYAML>=6.0.1",
-  "python-dotenv>=1.0.1",
-  "filelock>=3.13.1",
+  "python-dotenv>=1.2.2",
+  "filelock>=3.25.2",
   "pyotp>=2.9.0",
 ]
 
 [project.optional-dependencies]
  dev = [
-  "pytest>=8.0.0",
+  "pytest>=9.0.3",
 ]
 
 [tool.pytest.ini_options]
